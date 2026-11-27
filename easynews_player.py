@@ -125,7 +125,12 @@ class EasynewsClient:
                 raise ValueError('Easynews did not return JSON; check API availability and login.') from None
         if not isinstance(payload, dict):
             raise ValueError('Unexpected Easynews JSON response.')
-        return result_items(payload)
+        items = result_items(payload)
+        self.last_search_stats = {
+            'raw_rows': len(payload['data']),
+            'playable_rows': len(items),
+        }
+        return items
 
 
 class Bridge(ThreadingHTTPServer):

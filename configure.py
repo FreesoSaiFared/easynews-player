@@ -75,7 +75,7 @@ def main():
     while True:
         env = environment(data)
         player = data.get('player', 'vlc')
-        print('\n╭── Easynews Player 0.2.1 ───────────────────╮')
+        print('\n╭── Easynews Player 0.2.2 ───────────────────╮')
         print(f'│ Credentials: {"available" if all(env.get(k) for k in KEYS) else "missing"}  |  Player: {player}')
         print(f'│ Bridge: {bridge_status()}')
         print('╰────────────────────────────────────────────╯')
@@ -136,7 +136,12 @@ def main():
                 try:
                     client = EasynewsClient(*(env[k] for k in KEYS))
                     rows = client.search('nature')
-                    print(f'Search returned HTTP 200 and valid JSON: {len(rows)} playable video results.')
+                    raw = client.last_search_stats['raw_rows']
+                    print(f'Search HTTP 200: {raw} upstream rows; {len(rows)} playable video results.')
+                    if not raw:
+                        print('Easynews returned no rows. Try a broader keyword or a known-good search URL.')
+                    elif not rows:
+                        print('Easynews returned rows, but none matched the supported video schema.')
                 except (ValueError, requests.RequestException) as exc:
                     print(str(exc) if isinstance(exc, ValueError) else 'Connection failed.')
             elif option in ('q', 'quit'):
