@@ -14,7 +14,7 @@ from urllib.parse import parse_qsl, quote, urlencode, urljoin, urlsplit
 import requests
 
 HOST = '127.0.0.1'
-PORT = 18773
+PORT = 38773
 API = 'https://members.easynews.com/2.0/search/solr-search/advanced'
 VIDEO_EXT = {'.mp4', '.mkv', '.avi', '.mov', '.m4v', '.mpg', '.mpeg', '.wmv', '.webm', '.flv', '.ts', '.m2ts', '.3gp', '.divx', '.asf', '.vob', '.ogv', '.rmvb', '.xvid', '.avc'}
 
@@ -245,7 +245,11 @@ def main():
     if args.search and not shutil.which(args.player):
         parser.error(f'{args.player} was not found on PATH.')
     client = EasynewsClient(username, password)
-    with Bridge((HOST, PORT), client) as server:
+    try:
+        listener = Bridge((HOST, PORT), client)
+    except OSError as exc:
+        parser.exit(1, f'Cannot bind {HOST}:{PORT}: {exc.strerror}. Check whether another bridge or service is running.\n')
+    with listener as server:
         if args.search:
             # Search before launching the player, then give it a temporary local playlist.
             import tempfile

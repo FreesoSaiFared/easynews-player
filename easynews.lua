@@ -1,5 +1,5 @@
 -- VLC 3.x Lua extension: import a search through the localhost bridge.
-local bridge = 'http://127.0.0.1:18773'
+local bridge = 'http://127.0.0.1:38773'
 local dialog, query, status
 
 function descriptor()
@@ -39,7 +39,7 @@ function import_search()
             if not line then break end
             if line:sub(1, 8) == '#EXTINF:' then
                 title = line:match('^#EXTINF:[^,]*,(.*)$')
-            elseif line:match('^http://127%.0%.0%.1:18773/stream/[%w_%-]+$') then
+            elseif line:match('^http://127%.0%.0%.1:38773/stream/[%w_%-]+$') then
                 table.insert(items, { path = line, name = title or 'Easynews video' })
                 title = nil
             end

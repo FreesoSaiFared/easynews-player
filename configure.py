@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+import socket
 
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', Path.home()/'.config')) / 'easynews-player' / 'config.json'
 APP = Path(__file__).resolve().with_name('easynews_player.py')
@@ -47,10 +48,20 @@ def environment(data):
 
 def healthy():
     try:
-        with urllib.request.urlopen('http://127.0.0.1:18773/health', timeout=1) as response:
+        with urllib.request.urlopen('http://127.0.0.1:38773/health', timeout=1) as response:
             return response.read() == b'Easynews Player ready'
     except OSError:
         return False
+
+
+def bridge_status():
+    if healthy():
+        return 'running'
+    try:
+        with socket.create_connection(('127.0.0.1', 38773), timeout=0.5):
+            return 'port occupied by another service'
+    except OSError:
+        return 'stopped'
 
 
 def main():
@@ -64,9 +75,9 @@ def main():
     while True:
         env = environment(data)
         player = data.get('player', 'vlc')
-        print('\n╭── Easynews Player 0.2.0 ───────────────────╮')
+        print('\n╭── Easynews Player 0.2.1 ───────────────────╮')
         print(f'│ Credentials: {"available" if all(env.get(k) for k in KEYS) else "missing"}  |  Player: {player}')
-        print(f'│ Bridge: {"running" if healthy() else "stopped"}')
+        print(f'│ Bridge: {bridge_status()}')
         print('╰────────────────────────────────────────────╯')
         print('  1  Enter account credentials\n  2  Choose VLC or SMPlayer\n  3  Start bridge (foreground)\n  4  Search and play\n  5  Forget stored credentials\n  6  Test login / search\n  q  Quit')
         try:
@@ -87,6 +98,8 @@ def main():
             elif option == '3':
                 if healthy():
                     print('Bridge already running.'); continue
+                if bridge_status() != 'stopped':
+                    print('Port 38773 is occupied; cannot start bridge.'); continue
                 subprocess.run([sys.executable, str(APP)], env=env)
             elif option == '4':
                 query = input('Keywords or advanced-search URL: ').strip()
@@ -96,7 +109,7 @@ def main():
                 if healthy():
                     # Reuse the live bridge, without launching a second listener.
                     from urllib.parse import urlencode
-                    url = 'http://127.0.0.1:18773/playlist.m3u?' + urlencode({'q': query})
+                    url = 'http://127.0.0.1:38773/playlist.m3u?' + urlencode({'q': query})
                     # Fetch before launching to surface errors, keep the temporary file until player exits.
                     try:
                         with urllib.request.urlopen(url, timeout=100) as response:
@@ -122,8 +135,8 @@ def main():
                     print('Set both credentials first.'); continue
                 try:
                     client = EasynewsClient(*(env[k] for k in KEYS))
-                    rows = client.search('public domain nature footage')
-                    print(f'Authenticated search succeeded: {len(rows)} video results.')
+                    rows = client.search('nature')
+                    print(f'Search returned HTTP 200 and valid JSON: {len(rows)} playable video results.')
                 except (ValueError, requests.RequestException) as exc:
                     print(str(exc) if isinstance(exc, ValueError) else 'Connection failed.')
             elif option in ('q', 'quit'):
